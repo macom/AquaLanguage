@@ -20,14 +20,43 @@
         .panel { flex: 1; display: flex; flex-direction: column; background: rgba(15, 52, 96, 0.3); border-radius: 10px; border: 1px solid #0f3460; overflow: hidden; }
         .panel-header { background: #0f3460; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
         .panel-header h2 { color: #00d9ff; font-size: 1.2em; }
-        .panel-content { padding: 15px; height: 400px; }
-        #code-editor {
-            width: 100%; height: 100%; background: #0a0a1a; color: #e0e0e0;
-            border: 1px solid #1a3a5c; border-radius: 5px; padding: 15px;
-            font-family: 'Consolas', 'Monaco', monospace; font-size: 14px;
-            line-height: 1.6; resize: none; outline: none;
+        .panel-content { padding: 0; height: 600px; }
+        .editor-container {
+            display: flex; width: 100%; height: 100%; background: #0a0a1a;
+            border: 1px solid #1a3a5c; border-radius: 5px; overflow: hidden;
         }
-        #code-editor:focus { border-color: #00d9ff; box-shadow: 0 0 10px rgba(0, 217, 255, 0.3); }
+        .line-numbers {
+            background: #0d0d1f; color: #4a4a6a; padding: 15px 8px 15px 12px;
+            font-family: 'Consolas', 'Monaco', monospace; font-size: 14px;
+            line-height: 1.6; text-align: right; user-select: none; min-width: 45px;
+            border-right: 1px solid #1a3a5c; overflow: hidden; white-space: pre;
+        }
+        .editor-wrapper {
+            position: relative; flex: 1; height: 100%; overflow: hidden;
+        }
+        #code-editor {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent; color: transparent; caret-color: #00d9ff;
+            border: none; padding: 15px; resize: none; outline: none;
+            font-family: 'Consolas', 'Monaco', monospace; font-size: 14px;
+            line-height: 1.6; white-space: pre; overflow: auto; z-index: 2;
+        }
+        #code-highlight {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0a0a1a; color: #e0e0e0; padding: 15px;
+            font-family: 'Consolas', 'Monaco', monospace; font-size: 14px;
+            line-height: 1.6; white-space: pre; overflow: auto; z-index: 1;
+            pointer-events: none;
+        }
+        .hl-keyword { color: #ff79c6; }
+        .hl-string { color: #f1fa8c; }
+        .hl-number { color: #bd93f9; }
+        .hl-operator { color: #ff79c6; }
+        .hl-comment { color: #6272a4; font-style: italic; }
+        .hl-builtin { color: #8be9fd; }
+        .hl-identifier { color: #e0e0e0; }
+        .hl-self { color: #ffb86c; }
+        .hl-bracket { color: #f8f8f2; }
         .output-area {
             background: #0a0a1a; border: 1px solid #1a3a5c; border-radius: 5px;
             padding: 15px; height: 100%; overflow-y: auto;
@@ -89,7 +118,13 @@
                     </div>
                 </div>
                 <div class="panel-content">
-                    <textarea id="code-editor" placeholder="在这里输入Aqua代码..."></textarea>
+                    <div class="editor-container">
+                        <div class="line-numbers" id="line-numbers">1</div>
+                        <div class="editor-wrapper">
+                            <pre id="code-highlight"></pre>
+                            <textarea id="code-editor" placeholder="在这里输入Aqua代码..." spellcheck="false"></textarea>
+                        </div>
+                    </div>
                 </div>
             </div>
             
@@ -562,14 +597,123 @@ r : child.fun(5),
 print("child.fun(5) = " + r)`
         }
         
+        function highlightAqua(code) {
+            let highlighted = ''
+            let i = 0
+            while (i < code.length) {
+                // 单行注释 //
+                if (code[i] === '/' && code[i + 1] === '/') {
+                    let end = code.indexOf('\n', i)
+                    if (end === -1) end = code.length
+                    highlighted += '<span class="hl-comment">' + escapeHtml(code.substring(i, end)) + '</span>'
+                    i = end
+                    continue
+                }
+                // 字符串
+                if (code[i] === '"' || code[i] === "'") {
+                    let quote = code[i]
+                    let end = i + 1
+                    while (end < code.length && code[end] !== quote) {
+                        if (code[end] === '\\') end++
+                        end++
+                    }
+                    if (end < code.length) end++
+                    highlighted += '<span class="hl-string">' + escapeHtml(code.substring(i, end)) + '</span>'
+                    i = end
+                    continue
+                }
+                // 数字
+                if (/[0-9]/.test(code[i]) && (i === 0 || /[\s,(:{=\[+\-*/<>!&|?;]/.test(code[i-1]))) {
+                    let end = i
+                    while (end < code.length && /[0-9.]/.test(code[end])) end++
+                    highlighted += '<span class="hl-number">' + escapeHtml(code.substring(i, end)) + '</span>'
+                    i = end
+                    continue
+                }
+                // 标识符和关键字
+                if (/[a-zA-Z_]/.test(code[i])) {
+                    let end = i
+                    while (end < code.length && /[a-zA-Z0-9_]/.test(code[end])) end++
+                    let word = code.substring(i, end)
+                    let keywordClass = 'hl-identifier'
+                    if (['print', 'return', 'yield', 'skip', 'goto', 'var', 'true', 'false', 'null'].includes(word)) {
+                        keywordClass = 'hl-keyword'
+                    } else if (word === 'self' || word === 'selfcopy') {
+                        keywordClass = 'hl-self'
+                    } else if (word === 'fun') {
+                        keywordClass = 'hl-builtin'
+                    }
+                    highlighted += '<span class="' + keywordClass + '">' + escapeHtml(word) + '</span>'
+                    i = end
+                    continue
+                }
+                // 操作符
+                if ('+-*/%=<>!&|?:'.includes(code[i])) {
+                    highlighted += '<span class="hl-operator">' + escapeHtml(code[i]) + '</span>'
+                    i++
+                    continue
+                }
+                // 括号
+                if ('[](){}'.includes(code[i])) {
+                    highlighted += '<span class="hl-bracket">' + escapeHtml(code[i]) + '</span>'
+                    i++
+                    continue
+                }
+                // 其他字符
+                highlighted += escapeHtml(code[i])
+                i++
+            }
+            return highlighted
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div')
+            div.textContent = text
+            return div.innerHTML
+        }
+        
+        function updateLineNumbers() {
+            const code = document.getElementById('code-editor').value
+            const lines = code.split('\n').length
+            const lineNumbers = document.getElementById('line-numbers')
+            let html = ''
+            for (let i = 1; i <= lines; i++) {
+                html += i + '\n'
+            }
+            lineNumbers.textContent = html
+        }
+        
+        function updateHighlight() {
+            const code = document.getElementById('code-editor').value
+            const highlight = document.getElementById('code-highlight')
+            highlight.innerHTML = highlightAqua(code) + '\n'
+        }
+        
+        function syncScroll() {
+            const editor = document.getElementById('code-editor')
+            const highlight = document.getElementById('code-highlight')
+            const lineNumbers = document.getElementById('line-numbers')
+            highlight.scrollTop = editor.scrollTop
+            highlight.scrollLeft = editor.scrollLeft
+            lineNumbers.scrollTop = editor.scrollTop
+        }
+        
+        function updateEditor() {
+            updateLineNumbers()
+            updateHighlight()
+        }
+        
         function loadExample(num) {
-            document.getElementById('code-editor').value = examples[num]
+            const editor = document.getElementById('code-editor')
+            editor.value = examples[num]
+            updateEditor()
         }
         
         function clearEditor() {
             document.getElementById('code-editor').value = ''
             document.getElementById('status').textContent = '已清空'
             document.getElementById('status').className = 'status'
+            updateEditor()
         }
         
         function clearOutput() {
@@ -624,7 +768,11 @@ print("child.fun(5) = " + r)`
             }
         }
         
-        document.getElementById('code-editor').addEventListener('keydown', function(e) {
+        const editor = document.getElementById('code-editor')
+        
+        editor.addEventListener('input', updateEditor)
+        editor.addEventListener('scroll', syncScroll)
+        editor.addEventListener('keydown', function(e) {
             if (e.ctrlKey && e.key === 'Enter') {
                 e.preventDefault()
                 executeCode()
@@ -632,6 +780,7 @@ print("child.fun(5) = " + r)`
         })
         
         window.onload = function() {
+            updateEditor()
         }
     </script>
 </body>
