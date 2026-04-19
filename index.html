@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aqua脚本语言 - 在线解释器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Consolas', 'Monaco', 'Microsoft YaHei', monospace;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+        .container { display: flex; flex-direction: column; max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; padding: 20px 0; border-bottom: 2px solid #0f3460; margin-bottom: 20px; }
+        .header h1 { color: #00d9ff; font-size: 2.5em; text-shadow: 0 0 20px rgba(0, 217, 255, 0.5); }
+        .header p { color: #888; margin-top: 10px; }
+        .main { display: flex; gap: 20px; }
+        .panel { flex: 1; display: flex; flex-direction: column; background: rgba(15, 52, 96, 0.3); border-radius: 10px; border: 1px solid #0f3460; overflow: hidden; }
+        .panel-header { background: #0f3460; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .panel-header h2 { color: #00d9ff; font-size: 1.2em; }
+        .panel-content { padding: 15px; height: 400px; }
+        #code-editor {
+            width: 100%; height: 100%; background: #0a0a1a; color: #e0e0e0;
+            border: 1px solid #1a3a5c; border-radius: 5px; padding: 15px;
+            font-family: 'Consolas', 'Monaco', monospace; font-size: 14px;
+            line-height: 1.6; resize: none; outline: none;
+        }
+        #code-editor:focus { border-color: #00d9ff; box-shadow: 0 0 10px rgba(0, 217, 255, 0.3); }
+        .output-area {
+            background: #0a0a1a; border: 1px solid #1a3a5c; border-radius: 5px;
+            padding: 15px; height: 100%; overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace; font-size: 14px; line-height: 1.6;
+        }
+        .output-line { padding: 5px 0; border-bottom: 1px solid #1a3a5c; }
+        .output-line:last-child { border-bottom: none; }
+        .output-line.error { color: #ff6b6b; }
+        .output-line.log { color: #e0e0e0; }
+        .output-line.result { color: #00d9ff; }
+        .btn {
+            background: linear-gradient(135deg, #00d9ff 0%, #008cc3 100%);
+            color: #0a0a1a; border: none; padding: 10px 25px; border-radius: 5px;
+            font-size: 14px; font-weight: bold; cursor: pointer; transition: all 0.3s ease;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(0, 217, 255, 0.4); }
+        .examples { margin-top: 20px; }
+        .examples h3 { color: #00d9ff; margin-bottom: 10px; }
+        .example-btn {
+            background: #1a3a5c; color: #e0e0e0; border: 1px solid #0f3460;
+            padding: 8px 15px; margin: 5px; border-radius: 5px; cursor: pointer; transition: all 0.3s ease;
+        }
+        .example-btn:hover { background: #0f3460; border-color: #00d9ff; }
+        .status-bar {
+            margin-top: 20px; padding: 10px 20px; background: rgba(15, 52, 96, 0.3);
+            border-radius: 5px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .status { color: #888; font-size: 14px; }
+        .status.success { color: #4ecdc4; }
+        .status.error { color: #ff6b6b; }
+        .docs-section {
+            margin-top: 40px; background: rgba(15, 52, 96, 0.3);
+            border-radius: 10px; border: 1px solid #0f3460; padding: 20px;
+        }
+        .docs-section h2 { color: #00d9ff; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #0f3460; }
+        .docs-section h3 { color: #4ecdc4; margin-top: 20px; margin-bottom: 10px; }
+        .docs-section p { color: #ccc; line-height: 1.8; margin-bottom: 10px; }
+        .code-block {
+            background: #0a0a1a; border: 1px solid #1a3a5c; border-radius: 5px;
+            padding: 15px; margin: 10px 0; font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px; overflow-x: auto; white-space: pre;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌊 Aqua脚本语言</h1>
+            <p>基于元素模型的脚本语言</p>
+        </div>
+        
+        <div class="main">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📝 代码编辑</h2>
+                    <div>
+                        <button class="btn" onclick="clearEditor()" style="margin-right: 10px;">🗑 清空</button>
+                        <button class="btn" onclick="executeCode()">▶ 执行</button>
+                    </div>
+                </div>
+                <div class="panel-content">
+                    <textarea id="code-editor" placeholder="在这里输入Aqua代码..."></textarea>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📤 输出结果</h2>
+                    <button class="btn" onclick="clearOutput()">🗑 清空</button>
+                </div>
+                <div class="panel-content">
+                    <div class="output-area" id="output-area"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="examples">
+            <h3>💡 示例代码</h3>
+            <button class="example-btn" onclick="loadExample(1)">基础元素</button>
+            <button class="example-btn" onclick="loadExample(2)">self引用</button>
+            <button class="example-btn" onclick="loadExample(3)">Lambda</button>
+            <button class="example-btn" onclick="loadExample(4)">循环表达式</button>
+            <button class="example-btn" onclick="loadExample(5)">表对象执行</button>
+            <button class="example-btn" onclick="loadExample(6)">覆盖操作</button>
+            <button class="example-btn" onclick="loadExample(7)">完整示例</button>
+        </div>
+        
+        <div class="status-bar">
+            <div class="status" id="status">就绪</div>
+            <div class="status">使用 Ctrl+Enter 快速执行</div>
+        </div>
+        
+        <div class="docs-section">
+            <h2>📖 快速入门</h2>
+            
+            <h3>核心概念：元素模型</h3>
+            <p>Aqua没有传统语言的"语句"概念，程序由<strong>元素</strong>组成，元素间用<strong>逗号</strong>分隔</p>
+            <p>每个元素由<strong>可选的名称</strong>和<strong>表达式</strong>组成，定义后立即求值并存储结果</p>
+            <p>具名元素的值可通过名称访问，匿名元素仅执行表达式</p>
+            
+            <h3>具名元素 vs 匿名元素</h3>
+            <div class="code-block">
+<span class="comment">// 具名元素: name : expression</span>
+name : "Aqua",
+version : 1.0,
+
+<span class="comment">// 匿名元素: 只有表达式</span>
+print("Hello, " + name),
+print("Version: " + version),
+
+<span class="comment">// 具名元素包含赋值表达式</span>
+result : (x = 5) + 3,
+print("result = " + result),</div>
+            
+            <h3>顶层程序是匿名表</h3>
+            <p>整个程序本身就是一个匿名表对象，可用 <code>self</code> 引用顶层元素</p>
+            <div class="code-block">
+x : 1,
+y : 2,
+sum : self.x + self.y,
+print("x + y = " + sum),</div>
+            
+            <h3>表对象与作用域隔离</h3>
+            <p>表对象是<strong>隔离作用域</strong>，无法直接访问外部变量，只能通过 <code>self</code> 引用内部元素</p>
+            <div class="code-block">
+<span class="comment">// 表对象定义（不执行）</span>
+table : {
+    a : 1,
+    b : 2,
+    c : self.a + self.b,
+},
+
+<span class="comment">// 需要显式调用 () 才会执行</span>
+table(),
+print("table.c = " + table.c),</div>
+            
+            <h3>Lambda表达式与引用列表</h3>
+            <p>Lambda是可调用的表对象，通过<strong>引用列表</strong>显式捕获外部变量</p>
+            <div class="code-block">
+<span class="comment">// 语法: [引用列表](参数列表) { 表体 }</span>
+x : 10,
+addX : [x](p) {
+    return x + p,
+},
+
+result : addX(5),
+print("addX(5) = " + result),
+
+<span class="comment">// 空引用列表: 不捕获任何外部变量</span>
+add : [](a, b) {
+    return a + b,
+},
+sum : add(3, 7),
+print("add(3, 7) = " + sum),</div>
+            
+            <h3>循环表达式 ??</h3>
+            <div class="code-block">
+<span class="comment">// 语法: 条件 ?? 迭代 : 循环体</span>
+<span class="comment">// 执行顺序: 条件 → 循环体 → 迭代 → 条件 → ...</span>
+
+i : 0,
+i < 5 ?? i = i + 1 : print("i = " + i),
+
+<span class="comment">// 求和示例</span>
+sum : 0,
+n : 1,
+n <= 10 ?? n = n + 1 : sum = sum + n,
+print("1+2+...+10 = " + sum),</div>
+            
+            <h3>yield 协程</h3>
+            <p><code>yield</code> 中断执行并保存状态，下次调用从断点继续</p>
+            <div class="code-block">
+<span class="comment">// 生成器函数</span>
+gen : [start](step) {
+    val : start,
+    yield val,
+    val : val + step,
+    yield val,
+    return val + step,
+},
+
+r1 : gen(10, 5),
+print("第1次: " + r1),   -- 产出 10
+
+r2 : gen(10, 5),
+print("第2次: " + r2),   -- 产出 15
+
+r3 : gen(10, 5),
+print("第3次: " + r3),   -- 返回 20</div>
+            
+            <h3>合并继承操作 &lt;-</h3>
+            <p>合并两个表生成新表，同名元素被覆盖，新元素被添加</p>
+            <div class="code-block">
+<span class="comment">// 基本合并</span>
+base : {
+    a : 1,
+    b : 2,
+},
+
+child : (base <- {
+    b : 20,
+    c : 30,
+})(),
+
+print("child.a = " + child.a),
+print("child.b = " + child.b),
+print("child.c = " + child.c),
+
+<span class="comment">// 函数重写</span>
+base : {
+    x : 1,
+    fun : [x](p) { return x + p, },
+},
+
+child : (base <- {
+    x : 10,
+    fun : [x,](p, q) { return x + p + q, },
+})(),
+
+r : child.fun(5, 3),
+print("child.fun(5, 3) = " + r),</div>
+        </div>
+        
+        <div class="docs-section">
+            <h2>📚 详细文档</h2>
+
+            <h3>核心概念：元素模型</h3>
+            <p>Aqua语言没有语句概念，程序由<strong>元素</strong>组成，元素间用<strong>逗号</strong>分隔。每个元素存储一个表达式和执行后的值。</p>
+
+            <h3>EBNF 语法定义</h3>
+            <div class="code-block">程序     ::= 元素 { ',' 元素 }
+元素     ::= [标识符 ':'] 表达式
+表达式   ::= 赋值 | 循环 | 三元 | 逻辑 | 算术 | 覆盖
+赋值     ::= 左值 '=' 表达式
+覆盖     ::= 一元 '&lt;-' 一元
+循环     ::= 布尔 '??' 迭代 ':' 循环体
+一元     ::= '!' 一元 | '-' 一元 | 调用
+调用     ::= 主值 '(' [参数 {',' 参数}] ')' | 主值
+主值     ::= 字面量 | 标识符 | self | selfcopy | Lambda | 表对象
+Lambda   ::= '[' [标识符 {',' 标识符}] ']' '(' [标识符 {',' 标识符}] ')' '{' 元素 {',' 元素} '}'
+表对象   ::= '{' [元素 {',' 元素}] '}'
+字面量   ::= 整数 | 浮点数 | 字符串 | true | false | null</div>
+
+            <h3>逗号分隔符规则</h3>
+            <p>所有列表（元素、参数、引用）中，每个项后<strong>可选</strong>逗号，最后一项可以省略：</p>
+            <div class="code-block">[var,]        -- 有效
+[var]         -- 有效
+[var1,var2,]  -- 有效
+(p,)          -- 有效
+(p)           -- 有效</div>
+
+            <h3>定义 vs 赋值</h3>
+            <div class="code-block"><span class="comment">// 定义: name : expr (具名元素首次出现)</span>
+var : 1,
+
+<span class="comment">// 赋值: name = expr (修改已有变量)</span>
+var = 2,
+
+<span class="comment">// 具名元素包含赋值</span>
+var2 : var = 1,</div>
+
+            <h3>运算符优先级（从低到高）</h3>
+            <div class="code-block">1. 赋值 (=)                  -- 左结合
+2. 三元 (? :)                 -- 右结合
+3. 逻辑或 (||)                -- 左结合
+4. 逻辑与 (&amp;&amp;)                -- 左结合
+5. 相等 (==, !=)              -- 左结合
+6. 比较 (&gt;, &lt;, &gt;=, &lt;=)         -- 左结合
+7. 加减 (+, -)                -- 左结合
+8. 乘除取模 (*, /, %)          -- 左结合
+9. 覆盖操作 (&lt;-)              -- 左结合
+10. 逻辑非 (!), 负号 (-)       -- 右结合
+11. 调用/成员/索引 ((), ., []) -- 左结合</div>
+
+            <h3>表对象</h3>
+            <p>表对象是隔离作用域，<strong>不能</strong>直接访问外部变量。内部只能通过 <code>self</code> 引用自身元素。</p>
+            <div class="code-block">t : {
+    a : 1,
+    b : self.a + 1,  -- self 引用自身
+},</div>
+
+            <h3>Lambda 表达式</h3>
+            <p>Lambda 是可调用的表对象，通过<strong>引用列表</strong>显式捕获外部变量。</p>
+            <div class="code-block"><span class="comment">// [引用列表](参数列表) { 表体 }</span>
+x : 5,
+add : [x](p,) {
+    return x + p,
+},
+result : add(3),  -- 返回 8</div>
+
+            <h3>循环表达式</h3>
+            <p><code>condition ?? iter : loop</code> 类似 C++ 的 <code>for</code> 循环：</p>
+            <div class="code-block"><span class="comment">// 执行顺序: 条件 → 循环体 → 迭代 → 条件 → ...</span>
+sum : 0,
+i : 1,
+i &lt;= 5 ?? i = i + 1 : sum = sum + i,
+<span class="comment">// 结果: sum = 15</span></div>
+
+            <h3>合并继承操作 (&lt;-)</h3>
+            <p>合并两个表对象生成<strong>新表</strong>，原表不变。同名词段被覆盖，新字段被添加。</p>
+            <div class="code-block"><span class="comment">// 基本合并</span>
+t1 : { x : 1, y : 2, },
+t2 : { y : 20, z : 30, },
+t3 : t1 &lt;- t2,
+<span class="comment">// t3 = { x:1, y:20, z:30 }, t1和t2不变</span>
+
+<span class="comment">// 继承与函数重写</span>
+base : { a : 1, fun : [a](p) { return a + p, }, },
+child : base &lt;- { fun : [a](p, q) { return a + p + q, }, },</div>
+
+            <h3>yield 协程</h3>
+            <p><code>yield</code> 中断执行并保存状态，下次调用从断点继续。</p>
+            <div class="code-block">gen : [x](p,) {
+    var : x + p,
+    yield var,             -- 第1次调用: 产出 var, 中断
+    return self[0] + 1,    -- 第2次调用: 从这继续
+},
+r1 : gen(5),               -- 产出 x+p
+r2 : gen(5),               -- 返回 self[0]+1
+r3 : gen(5),               -- 重置后重新执行</div>
+
+            <h3>return / skip / goto</h3>
+            <div class="code-block">f : [x](p,) { return x + p, },        -- 显式返回
+g : [x](p,) { var : x + p, yield var, return self[0] + 1, },  -- yield中断
+t : { skip, },                            -- 跳过当前迭代
+t : { goto labelName, },                  -- 跳转到指定标签</div>
+        </div>
+    </div>
+
+    <script src="aqua.js"></script>
+    <script>
+        const examples = {
+            1: `print("=== 基础元素 ==="),
+
+name : "Aqua Language",
+version : 1.0,
+
+print("名称: " + name),
+print("版本: " + version),
+
+print("=== 具名元素 ==="),
+x : 10,
+y : 20,
+print("具名元素 x = " + x),
+print("具名元素 y = " + y),
+
+print("=== 匿名元素 ==="),
+print("匿名元素 (仅执行表达式)"),
+1 + 2,
+true,
+
+print("=== 算术运算 ==="),
+a : 10,
+b : 3,
+print("a + b = " + (a + b)),
+print("a - b = " + (a - b)),
+print("a * b = " + (a * b)),
+print("a / b = " + (a / b)),
+print("a % b = " + (a % b)),`,
+
+            2: `print("=== self引用 ==="),
+
+counter : {
+    count : 0,
+    increment : self.count + 1,
+    double : self.count * 2,
+    sum : self.count + self.increment + self.double,
+},
+counter(),
+
+print("count: " + counter.count),
+print("increment: " + counter.increment),
+print("double: " + counter.double),
+print("sum: " + counter.sum),
+
+print("=== self在Lambda中 ==="),
+
+base : {
+    x : 10,
+    calc : [x]() {
+        val : x * 2,
+        return val + self.x,
+    },
+}(),
+
+r : base.calc(),
+print("base.calc() = " + r),`,
+
+            3: `x : 5,
+
+add : [x](p,) {
+    return x + p,
+},
+
+r1 : add(3),
+print("add(3) = " + r1),
+
+r2 : add(10),
+print("add(10) = " + r2),
+
+addWithYield : [x](p,) {
+    var : x + p,
+    yield var,
+    return self[0] + 1,
+},
+
+print("=== yield演示 ==="),
+r3 : addWithYield(7),
+print("第1次调用addWithYield(7): " + r3),
+r4 : addWithYield(7),
+print("第2次调用addWithYield(7): " + r4),
+r5 : addWithYield(7),
+print("第3次调用addWithYield(7): " + r5),`,
+
+            4: `i : 0,
+
+print("循环 0-4:"),
+i != 5 ?? i = i + 1 : print("  i = " + i),
+
+sum : 0,
+j : 1,
+j <= 5 ?? j = j + 1 : sum = sum + j,
+
+print("1+2+3+4+5 = " + sum),`,
+
+            5: `val : 5,
+t : [val,](){
+    a : val,
+    b : val * 2,
+    c : self.a + self.b,
+},
+
+r : t(),
+print("a = " + r.a),
+print("b = " + r.b),
+print("c = " + r.c),`,
+
+            6: `print("=== 合并继承操作 <- ==="),
+
+print("--- 1. 合并匿名数组 ---"),
+t1 : { 1, 2, 3, }(),
+t2 : { 4, 5, 6, }(),
+t3 : (t1 <- t2)(),
+print("t3元素: " + t3[0] + ", " + t3[1] + ", " + t3[2] + ", " + t3[3] + ", " + t3[4] + ", " + t3[5]),
+
+print("--- 2. 覆盖合并元素 ---"),
+t4 : { x : 1, y : 2, }(),
+t5 : { y : 20, z : 30, }(),
+t6 : (t4 <- t5)(),
+print("t6.x = " + t6.x),
+print("t6.y = " + t6.y),
+print("t6.z = " + t6.z),
+
+print("--- 3. 继承与函数重写 ---"),
+t7 : {
+    a : 1,
+    b : 2,
+    fun : [a, b](p) { return a + b + p, },
+}(),
+t8 : {
+    b : 4,
+    c : 6,
+    fun : [a, b, c](p, q) { return a + b + c + p + q, },
+}(),
+t9 : (t7 <- t8)(),
+print("t9.a = " + t9.a),
+print("t9.b = " + t9.b),
+print("t9.c = " + t9.c),
+r1 : t9.fun(10, 20),
+print("t9.fun(10, 20) = " + r1),
+
+print("--- 4. 匿名临时表继承 ---"),
+t10 : {
+    a : 1,
+    b : 2,
+    fun : [a, b](p) { return a + b + p, },
+}(),
+t11 : (t10 <- {
+    b : 4,
+    c : 6,
+    fun : [a, b, c](p, q) { return a + b + c + p + q, },
+})(),
+print("t11.a = " + t11.a),
+print("t11.b = " + t11.b),
+print("t11.c = " + t11.c),
+r2 : t11.fun(10, 20),
+print("t11.fun(10, 20) = " + r2),`,
+
+            7: `print("=== Aqua完整示例 ==="),
+
+name : "Aqua Language",
+version : 1.0,
+
+print("名称: " + name),
+print("版本: " + version),
+
+add : [](x, y) {
+    result : x + y,
+    return result,
+},
+
+sum : add(5, 3),
+print("add(5,3) = " + sum),
+
+i : 0,
+i != 3 ?? i = i + 1 : print("循环: " + i),
+
+counter : {
+    count : 0,
+    increment : self.count + 1,
+}(),
+
+print("counter.count = " + counter.count),
+print("counter.increment = " + counter.increment),
+
+base : {
+    a : 1,
+    b : 2,
+    fun : [a, b](p) { return a + b + p, },
+},
+
+child : (base <- {
+    b : 10,
+    c : 30,
+    fun : [a, b, c](p) { return a + b + c + p, },
+})(),
+
+print("child.a = " + child.a),
+print("child.b = " + child.b),
+print("child.c = " + child.c),
+r : child.fun(5),
+print("child.fun(5) = " + r)`
+        }
+        
+        function loadExample(num) {
+            document.getElementById('code-editor').value = examples[num]
+        }
+        
+        function clearEditor() {
+            document.getElementById('code-editor').value = ''
+            document.getElementById('status').textContent = '已清空'
+            document.getElementById('status').className = 'status'
+        }
+        
+        function clearOutput() {
+            document.getElementById('output-area').innerHTML = ''
+            document.getElementById('status').textContent = '已清空'
+            document.getElementById('status').className = 'status'
+        }
+        
+        function addOutput(text, type = 'log') {
+            const output = document.getElementById('output-area')
+            const line = document.createElement('div')
+            line.className = 'output-line ' + type
+            line.textContent = text
+            output.appendChild(line)
+            output.scrollTop = output.scrollHeight
+        }
+        
+        function executeCode() {
+            const code = document.getElementById('code-editor').value
+            const status = document.getElementById('status')
+            status.textContent = '执行中...'
+            status.className = 'status'
+            clearOutput()
+            try {
+                AquaRuntime.setPrintFunction(function(msg) {
+                    addOutput(String(msg), 'log')
+                })
+                const result = AquaRuntime.execute(code)
+                if (result !== undefined && result !== null) {
+                    let displayValue
+                    if (typeof result === 'object') {
+                        if (result.type === 'table') {
+                            displayValue = '[table]'
+                        } else if (result.type === 'function') {
+                            displayValue = '[function]'
+                        } else if (result.type === 'lambda') {
+                            displayValue = '[lambda]'
+                        } else {
+                            displayValue = String(result.value)
+                        }
+                    } else {
+                        displayValue = String(result)
+                    }
+                    addOutput('执行结果: ' + displayValue, 'result')
+                }
+                status.textContent = '执行成功'
+                status.className = 'status success'
+            } catch (e) {
+                addOutput('错误: ' + e.message, 'error')
+                status.textContent = '执行失败'
+                status.className = 'status error'
+            }
+        }
+        
+        document.getElementById('code-editor').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault()
+                executeCode()
+            }
+        })
+        
+        window.onload = function() {
+        }
+    </script>
+</body>
+</html>
